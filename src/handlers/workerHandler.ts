@@ -95,7 +95,7 @@ export function chat(message: string, n = 0) {
 export function autoRejoin() {
   setInterval(async () => {
     const status = await hypixel
-      .getStatus(config.minecraft.ign)
+      .getStatus(config.minecraft.ign, { noCacheCheck: true, noCache: true })
       .then((res) => res.parsed)
       .catch((error) => {
         console.error("[RELOG] autoRejoin status check failed", error);
