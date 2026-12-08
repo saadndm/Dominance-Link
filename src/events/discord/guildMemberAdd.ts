@@ -16,8 +16,11 @@ export default async function execute(_client: Client, member: GuildMember) {
   const memberData = fetchMember(member.id);
   if (memberData) {
     const { uuid } = memberData;
-    const player = await hypixel.getPlayer(uuid).catch(() => null);
-    if (!player || player.isRaw()) {
+    const player = await hypixel
+      .getPlayer(uuid)
+      .then((res) => res.parsed)
+      .catch(() => null);
+    if (!player) {
       return await archiveMember(member);
     }
 
@@ -26,8 +29,9 @@ export default async function execute(_client: Client, member: GuildMember) {
     if (discord === member.user.tag) {
       const guild = await hypixel
         .getGuild("player", uuid, {})
+        .then((res) => res.parsed)
         .catch(() => null);
-      if (guild && !guild.isRaw() && guild.name.toLowerCase() === "dominance") {
+      if (guild && guild.name.toLowerCase() === "dominance") {
         db.prepare("UPDATE guildMembers SET discord = ? WHERE uuid = ?").run(
           member.user.id,
           uuid,

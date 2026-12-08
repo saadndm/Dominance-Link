@@ -79,8 +79,9 @@ export function autoRejoin() {
   setInterval(async () => {
     const status = await hypixel
       .getStatus(config.minecraft.ign)
+      .then((res) => res.parsed)
       .catch(() => null);
-    if (!status || status.isRaw()) return;
+    if (!status) return;
 
     if (!status.online) {
       console.log("[MINECRAFT] Restarting bot");

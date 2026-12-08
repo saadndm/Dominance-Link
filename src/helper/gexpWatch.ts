@@ -77,9 +77,10 @@ export default async function gexpWatch() {
       for (const i in guildNames) {
         const guild = await hypixel
           .getGuild("name", guildNames[i])
+          .then((res) => res.parsed)
           .catch(() => null);
 
-        if (!guild || guild.isRaw()) {
+        if (!guild) {
           guildGexp[i] = 0;
         } else {
           guildGexp[i] = guild.experience;

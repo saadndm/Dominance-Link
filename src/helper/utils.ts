@@ -1,7 +1,5 @@
 import { promisify } from "node:util";
 import { google } from "googleapis";
-import { PrepareSkyBlockProfileForSkyHelperNetworth } from "hypixel-api-reborn";
-import type RequestData from "hypixel-api-reborn/dist/Private/RequestData.d.ts";
 import { ProfileNetworthCalculator } from "skyhelper-networth";
 import config from "../config.json";
 import { fetchGexpForMember } from "../handlers/databaseHandler.ts";
@@ -248,15 +246,18 @@ export function camelCaseToWords(s: string) {
 }
 
 export async function kickPlayer() {
-  const guild = await hypixel.getGuild("name", "Dominance").catch(() => null);
+  const guild = await hypixel
+    .getGuild("name", "Dominance")
+    .then((res) => res.parsed)
+    .catch(() => null);
 
-  if (!guild || guild.isRaw()) return;
+  if (!guild) return;
 
   const membersSorted = guild.members
     .filter(
       (member) =>
         !["Staff", "Owner", "GUILDMASTER"].includes(member.rank) &&
-        getDaysInGuild(member.joinedAtTimestamp?.toString() ?? "", 0) >= 7,
+        getDaysInGuild(member.joinedAt?.toString() ?? "", 0) >= 7,
     )
     .sort((a, b) => a.weeklyExperience - b.weeklyExperience);
 
@@ -325,24 +326,24 @@ export async function fetchSkyBlockStats(uuid: string) {
   const profiles = await hypixel
     .getSkyBlockProfiles(uuid, { museum: false, garden: false })
     .catch(() => null);
+  const profile = profiles?.parsed.selectedProfile;
 
-  if (!profiles || profiles.isRaw() || !profiles.selectedProfile) {
+  if (!profiles || !profile) {
     return null;
   } else {
-    const profile = profiles.selectedProfile;
+    const rawProfile = profiles.raw.rawData.profiles?.find(
+      (p: { profile_id: string }) => p.profile_id === profile.profileId,
+    );
+    const memberData = rawProfile?.members?.[profile.me.uuid];
+    if (!memberData) return null;
 
-    const museum = await hypixel.getSkyBlockMuseum(profile.profileId, {
-      raw: true,
-    });
+    const museum = await hypixel
+      .getSkyBlockMuseum(profile.profileId)
+      .catch(() => null);
+    const museumProfile = museum?.raw.rawData.members?.[profile.me.uuid];
 
-    let museumProfile: RequestData | undefined;
-    if (museum.isRaw() && museum.data.members[profile.me.uuid]) {
-      museumProfile = museum.data.members[profile.me.uuid];
-    }
-
-    const profileData = PrepareSkyBlockProfileForSkyHelperNetworth(profile);
     const networthCalculator = new ProfileNetworthCalculator(
-      profileData,
+      memberData,
       museumProfile,
       profile.banking.balance,
     );

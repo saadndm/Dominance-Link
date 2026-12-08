@@ -61,8 +61,9 @@ async function verify(
 
   const player = await hypixel
     .getPlayer(uuid, { guild: true })
+    .then((res) => res.parsed)
     .catch(() => null);
-  if (!player || player.isRaw()) {
+  if (!player) {
     return new EmbedBuilder()
       .setColor(config.colors.red)
       .setTitle("Caution")

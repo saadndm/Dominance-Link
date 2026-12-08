@@ -1,4 +1,4 @@
-import type { Player } from "hypixel-api-reborn";
+import { getDuelsTitle, type Player } from "hypixel-api-reborn";
 import config from "../config.json";
 import { abbreviateNumber, formatNumber } from "../helper/clientUtils.ts";
 import { checkRequirements } from "../helper/requirements.ts";
@@ -23,10 +23,13 @@ export async function handleMinecraftCommands(
       ign = author;
     }
 
-    const player = await hypixel.getPlayer(ign).catch(async (e) => {
-      chat(`/${channel} Error: ${e.message}`);
-    });
-    if (!player || player.isRaw()) return;
+    const player = await hypixel
+      .getPlayer(ign)
+      .then((res) => res.parsed)
+      .catch(async (e) => {
+        chat(`/${channel} Error: ${e.message}`);
+      });
+    if (!player) return;
 
     switch (command) {
       case "h":
@@ -118,9 +121,9 @@ export function getBedwarsStats(channel: string, player: Player) {
 export function getDuelsStats(channel: string, player: Player) {
   const nametag = player.rank ? `[${player.rank}] ` : "";
   const duels = player.stats.Duels;
-  const division = duels.title ? `[${duels?.title}] ` : "";
+  const division = duels.title !== "None" ? `[${duels.title}] ` : "";
 
-  return `/${channel} ${division}${nametag}${player.nickname} W: ${formatNumber(duels.wins)} WLR: ${formatNumber(duels.WLR)} CWS: ${formatNumber(duels.winStreak)} BWS: ${formatNumber(duels.bestWinStreak)}`;
+  return `/${channel} ${division}${nametag}${player.nickname} W: ${formatNumber(duels.wins)} WLR: ${formatNumber(duels.winLossRatio)} CWS: ${formatNumber(duels.winstreak)} BWS: ${formatNumber(duels.winstreakBest)}`;
 }
 
 export function getMurderMysteryStats(channel: string, player: Player) {
@@ -132,17 +135,17 @@ export function getMurderMysteryStats(channel: string, player: Player) {
 export function getBridgeStats(channel: string, player: Player) {
   const nametag = player.rank ? `[${player.rank}] ` : "";
   const bridge = player.stats.Duels.bridge;
-  const division = bridge.title ? `[${bridge?.title}] ` : "";
+  const title = getDuelsTitle(bridge.wins);
+  const division = title !== "None" ? `[${title}] ` : "";
 
-  // TODO: bridge goals
-  return `/${channel} ${division}${nametag}${player.nickname} W: ${formatNumber(bridge.wins)} WLR: ${formatNumber(bridge.WLR)} G: 0 CWS: ${formatNumber(bridge.winStreak)} BWS: ${formatNumber(bridge.bestWinStreak)}`;
+  return `/${channel} ${division}${nametag}${player.nickname} W: ${formatNumber(bridge.wins)} WLR: ${formatNumber(bridge.winLossRatio)} G: ${formatNumber(bridge.goals)} CWS: ${formatNumber(bridge.winstreak)} BWS: ${formatNumber(bridge.winstreakBest)}`;
 }
 
 export function getVampStats(channel: string, player: Player) {
   const nametag = player.rank ? `[${player.rank}] ` : "";
   const vamp = player.stats.VampireZ;
 
-  return `/${channel} ${nametag}${player.nickname} HW: ${formatNumber(vamp.wins)} HK: ${formatNumber(vamp.human.kills)} HKDR: ${formatNumber(vamp.human.KDR)}`;
+  return `/${channel} ${nametag}${player.nickname} HW: ${formatNumber(vamp.wins)} HK: ${formatNumber(vamp.human.kills)} HKDR: ${formatNumber(vamp.human.killDeathRatio)}`;
 }
 
 export function getSkyWarsStats(channel: string, player: Player) {
@@ -150,7 +153,7 @@ export function getSkyWarsStats(channel: string, player: Player) {
   const sw = player.stats.SkyWars;
   const level = sw.levelFormatted ?? "1⋆";
 
-  return `/${channel} [${level}] ${nametag}${player.nickname} W: ${formatNumber(sw.wins)} WLR: ${formatNumber(sw.WLRatio)} K: ${formatNumber(sw.kills.total.kills)} KDR: ${formatNumber(sw.kills.total.ratio)}`;
+  return `/${channel} [${level}] ${nametag}${player.nickname} W: ${formatNumber(sw.wins)} WLR: ${formatNumber(sw.winLossRatio)} K: ${formatNumber(sw.kills.total.kills)} KDR: ${formatNumber(sw.kills.total.ratio)}`;
 }
 
 export async function getSkyblockStats(channel: string, player: Player) {
@@ -220,15 +223,16 @@ export async function getWarlordsStats(channel: string, player: Player) {
   const wl = player.stats.Warlords;
   const wlClass = wl.class.charAt(0).toUpperCase() + wl.class.slice(1);
 
-  return `/${channel} [${wlClass}] ${nametag}${player.nickname} W: ${formatNumber(wl.wins)} WLR: ${formatNumber(wl.WLR)} K: ${formatNumber(wl.kills)} KDR: ${formatNumber(wl.KDR)}`;
+  return `/${channel} [${wlClass}] ${nametag}${player.nickname} W: ${formatNumber(wl.wins)} WLR: ${formatNumber(wl.winLossRatio)} K: ${formatNumber(wl.kills)} KDR: ${formatNumber(wl.killDeathRatio)}`;
 }
 
 export async function getWoolGamesStats(channel: string, player: Player) {
   const nametag = player.rank ? `[${player.rank}] ` : "";
   const wg = player.stats.WoolGames;
-  const wins = wg.captureTheWool.wins + wg.sheepWars.wins + wg.woolWars.wins;
+  const wins =
+    wg.captureTheWool.participatedWins + wg.sheepWars.wins + wg.woolWars.wins;
   const losses =
-    wg.captureTheWool.losses +
+    wg.captureTheWool.participatedLosses +
     wg.sheepWars.losses +
     wg.woolWars.gamesPlayed -
     wg.woolWars.wins;
@@ -237,7 +241,7 @@ export async function getWoolGamesStats(channel: string, player: Player) {
   const deaths =
     wg.captureTheWool.deaths + wg.sheepWars.deaths + wg.woolWars.deaths;
 
-  return `/${channel} [${wg.level}] ${nametag}${player.nickname} PT: ${formatNumber(wg.playtime / 3600)}h W: ${formatNumber(wins)} WLR: ${formatNumber(wins / losses)} K: ${formatNumber(kills)} KDR: ${formatNumber(kills / deaths)}`;
+  return `/${channel} [${wg.progression.level}] ${nametag}${player.nickname} PT: ${formatNumber(wg.playtime / 3600)}h W: ${formatNumber(wins)} WLR: ${formatNumber(wins / losses)} K: ${formatNumber(kills)} KDR: ${formatNumber(kills / deaths)}`;
 }
 
 export function getBuildBattleStats(channel: string, player: Player) {

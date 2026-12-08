@@ -225,14 +225,17 @@ export async function weekly() {
 
 export async function database() {
   setInterval(async () => {
-    const guild = await hypixel.getGuild("name", "Dominance").catch(() => null);
-    if (!guild || guild.isRaw()) return;
+    const guild = await hypixel
+      .getGuild("name", "Dominance")
+      .then((res) => res.parsed)
+      .catch(() => null);
+    if (!guild) return;
 
     ensureDayExists();
 
     for (const member of guild.members) {
       const data = fetchGuildMember(member.uuid);
-      const { joinedAtTimestamp, uuid, rank, expHistory } = member;
+      const { joinedAt, uuid, rank, expHistory } = member;
 
       if (!uuid) continue;
 
@@ -250,7 +253,7 @@ export async function database() {
 
       if (data && data.joined === "0") {
         db.prepare("UPDATE guildMembers SET (joined) = ? WHERE uuid = ?").run(
-          joinedAtTimestamp,
+          joinedAt,
           data.uuid,
         );
       }
@@ -294,8 +297,9 @@ export async function gsrun(sheets: JWT) {
         .all() as HypixelGuildMember[];
       const guild = await hypixel
         .getGuild("name", "Dominance")
+        .then((res) => res.parsed)
         .catch(() => null);
-      if (!guild || guild.isRaw()) return;
+      if (!guild) return;
 
       type HypixelGuildMemberWithExpHistory = HypixelGuildMember & {
         [key: string]: number;
@@ -429,8 +433,11 @@ export async function players() {
     const _inGameRole = data.tag.replace(/[[\]]/g, "");
     const targetRole = data.targetRank ?? "";
 
-    const player = await hypixel.getPlayer(data.uuid).catch(() => null);
-    if (!player || player.isRaw()) return;
+    const player = await hypixel
+      .getPlayer(data.uuid)
+      .then((res) => res.parsed)
+      .catch(() => null);
+    if (!player) return;
 
     const bw = player.stats.BedWars;
     const duels = player.stats.Duels;
@@ -521,7 +528,7 @@ export async function players() {
       bw.level,
       bw.finals.total.ratio,
       duels.wins,
-      duels.WLR,
+      duels.winLossRatio,
       Math.round(networth * 100) / 100,
       Math.round(skillAverage * 100) / 100,
       sw.level,
@@ -530,7 +537,7 @@ export async function players() {
       sbLevel,
       player.achievements.achievements["generalQuestMaster"],
       bridge.wins,
-      bridge.WLR,
+      bridge.winLossRatio,
       mm.wins,
       pit.prestige,
       zombies.zombieKills,

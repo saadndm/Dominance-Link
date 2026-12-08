@@ -24,12 +24,15 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   await interaction.deferReply();
   const ign = interaction.options.getString("ign");
 
-  const player = await hypixel.getPlayer(ign ?? "").catch(async (e) => {
-    await interaction.editReply(hypixelApiErrorEmbed(e.message));
-    return;
-  });
+  const player = await hypixel
+    .getPlayer(ign ?? "")
+    .then((res) => res.parsed)
+    .catch(async (e) => {
+      await interaction.editReply(hypixelApiErrorEmbed(e.message));
+      return;
+    });
 
-  if (!player || player.isRaw()) return;
+  if (!player) return;
 
   const requirementData = await requirementsEmbed(player.uuid, player);
   let color: number;

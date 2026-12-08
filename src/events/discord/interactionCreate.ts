@@ -228,11 +228,14 @@ export default async function execute(
         return;
       }
 
-      const player = await hypixel.getPlayer(uuid).catch(async (e) => {
-        await interaction.editReply(hypixelApiErrorEmbed(e.message));
-      });
+      const player = await hypixel
+        .getPlayer(uuid)
+        .then((res) => res.parsed)
+        .catch(async (e) => {
+          await interaction.editReply(hypixelApiErrorEmbed(e.message));
+        });
 
-      if (!player || player.isRaw()) return;
+      if (!player) return;
 
       const requirementData = await requirementsEmbed(uuid, player);
       let color: number;
@@ -900,11 +903,12 @@ export default async function execute(
 
       const player = await hypixel
         .getPlayer(uuid, { guild: true })
+        .then((res) => res.parsed)
         .catch(async (e) => {
           await interaction.editReply(hypixelApiErrorEmbed(e.message));
         });
 
-      if (!player || player.isRaw()) return;
+      if (!player) return;
 
       name = player.nickname;
       const discord = player.socialMedia.discord;
@@ -987,10 +991,11 @@ export default async function execute(
 
       const player = await hypixel
         .getPlayer(uuid, { guild: true })
+        .then((res) => res.parsed)
         .catch(async (e) => {
           await interaction.editReply(hypixelApiErrorEmbed(e.message));
         });
-      if (!player || player.isRaw()) return;
+      if (!player) return;
 
       const requirementData = await requirementsEmbed(uuid, player);
       const name = (await uuidToName(uuid)) ?? "";

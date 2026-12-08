@@ -20,7 +20,7 @@ async function processPlayerData(
   ];
 
   const duelsData = player.stats.Duels;
-  const duels: [number, number] = [duelsData.wins, duelsData.WLR];
+  const duels: [number, number] = [duelsData.wins, duelsData.winLossRatio];
 
   const swData = player.stats.SkyWars;
   const skywars: [string, number] = [

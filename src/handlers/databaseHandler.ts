@@ -123,8 +123,11 @@ export async function createGuildMember(uuid: string): Promise<void> {
     return;
   }
 
-  const player = await hypixel.getPlayer(uuid).catch(() => null);
-  if (!player || player.isRaw()) {
+  const player = await hypixel
+    .getPlayer(uuid)
+    .then((res) => res.parsed)
+    .catch(() => null);
+  if (!player) {
     return;
   }
 
@@ -175,7 +178,7 @@ export async function createGuildMember(uuid: string): Promise<void> {
       bwStars: bw.level,
       bwFkdr: bw.finals.total.ratio,
       duelsWins: duels.wins,
-      duelsWlr: duels.WLR,
+      duelsWlr: duels.winLossRatio,
       networth,
       skillAverage,
       swLevel: sw.level,
@@ -185,7 +188,7 @@ export async function createGuildMember(uuid: string): Promise<void> {
       quests:
         (player.achievements.achievements["generalQuestMaster"] as number) ?? 0,
       bridgeWins: bridge.wins,
-      bridgeWlr: bridge.WLR,
+      bridgeWlr: bridge.winLossRatio,
       mmWins: mm.wins,
       pitPrestige: pit.prestige,
       zombiesWins: zombies.wins,

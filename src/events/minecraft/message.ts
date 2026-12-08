@@ -324,8 +324,11 @@ export default async function execute(
     if (waitlist || breaks) {
       chat(`/g accept ${ign}`);
     } else {
-      const player = await hypixel.getPlayer(ign).catch(() => null);
-      if (!player || player.isRaw()) {
+      const player = await hypixel
+        .getPlayer(ign)
+        .then((res) => res.parsed)
+        .catch(() => null);
+      if (!player) {
         return;
       }
 

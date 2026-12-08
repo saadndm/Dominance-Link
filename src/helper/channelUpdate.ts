@@ -28,8 +28,9 @@ async function channelUpdate(client: Client) {
       // Guild level
       const guild = await hypixel
         .getGuild("name", "Dominance")
+        .then((res) => res.parsed)
         .catch(() => null);
-      if (guild && !guild.isRaw()) {
+      if (guild) {
         await voiceChannels["level"].setName(`📈│Guild Level: ${guild.level}`);
       }
 
