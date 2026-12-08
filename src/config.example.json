@@ -6,8 +6,7 @@
     "gcWebhookUrl": "",
     "ocWebhookUrl": "",
     "apiNinjasKey": "",
-    "googleCloud": "",
-    "uptimeKuma": ""
+    "googleCloud": ""
   },
   "messages": {
     "unverified": ["", ""],
