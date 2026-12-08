@@ -10,48 +10,16 @@ import type { Player } from "hypixel-api-reborn";
 import config from "../config.json";
 import { fetchGuildMember, fetchMember } from "../handlers/databaseHandler.js";
 import { chat } from "../handlers/workerHandler.js";
-import client, { db } from "../index.js";
+import client, { db, hypixel } from "../index.js";
 import type { BreakMember, Member, WaitlistMember } from "../types/global";
 import { isInGameTagStaff, rankColor } from "./constants.js";
 
 export async function nameToUuid(name: string): Promise<string | null> {
-  try {
-    return (
-      await (
-        await fetch(`https://playerdb.co/api/player/minecraft/${name}`)
-      ).json()
-    ).data.player.raw_id;
-  } catch (_e) {
-    try {
-      return (
-        await (
-          await fetch(`https://api.mojang.com/users/profiles/minecraft/${name}`)
-        ).json()
-      ).id;
-    } catch (_err) {
-      return null;
-    }
-  }
+  return (await hypixel.mowojang.getUUID(name).catch(() => null)) ?? null;
 }
 
 export async function uuidToName(uuid: string): Promise<string | null> {
-  try {
-    return (
-      await (
-        await fetch(`https://playerdb.co/api/player/minecraft/${uuid}`)
-      ).json()
-    ).data.player.username;
-  } catch (_e) {
-    try {
-      return (
-        await (
-          await fetch(`https://api.mojang.com/user/profile/${uuid}`)
-        ).json()
-      ).name;
-    } catch (_err) {
-      return null;
-    }
-  }
+  return (await hypixel.mowojang.getUsername(uuid).catch(() => null)) ?? null;
 }
 
 export async function formatMentions(message: Message) {

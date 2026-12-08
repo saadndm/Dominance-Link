@@ -6,6 +6,7 @@ import clientReady from "./events/discord/clientReady.ts";
 
 export const hypixel = new Hypixel.Client(config.keys.hypixelApiKey, {
   cacheTime: 600,
+  timeout: 15 * 1000,
 });
 
 export const db = new Database("guild.db", {
@@ -25,7 +26,7 @@ const client: Client = new Client({
   ],
 });
 
-client.on("clientReady", () => {
+client.once("clientReady", () => {
   clientReady(client);
 });
 

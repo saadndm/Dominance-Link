@@ -12,6 +12,10 @@ export interface MessageObject {
   messagePosition: string;
 }
 
+let reconnecting = false;
+let lastReconnectAttempt = 0;
+let lastWorkerConnectionAt = 0;
+
 export async function startBot() {
   const client = (await import("../index.js")).default;
   worker.postMessage({ type: "startBot" });
@@ -23,8 +27,21 @@ export async function startBot() {
     }
 
     if (msg.type === "spawn") {
+      reconnecting = false;
+      lastWorkerConnectionAt = Date.now();
       const event = await import("../events/minecraft/spawn.js");
       await event.default();
+    }
+
+    if (msg.type === "login") {
+      lastWorkerConnectionAt = Date.now();
+    }
+
+    if (msg.type === "end") {
+      reconnecting = true;
+      lastReconnectAttempt = Date.now();
+      const event = await import("../events/minecraft/spawn.js");
+      event.resetSpawnState();
     }
   });
 }
@@ -80,11 +97,24 @@ export function autoRejoin() {
     const status = await hypixel
       .getStatus(config.minecraft.ign)
       .then((res) => res.parsed)
-      .catch(() => null);
+      .catch((error) => {
+        console.error("[RELOG] autoRejoin status check failed", error);
+        return null;
+      });
     if (!status) return;
 
     if (!status.online) {
-      console.log("[MINECRAFT] Restarting bot");
+      if (Date.now() - lastWorkerConnectionAt < 5 * 60 * 1000) {
+        return;
+      }
+
+      if (reconnecting && Date.now() - lastReconnectAttempt < 2 * 60 * 1000) {
+        return;
+      }
+
+      reconnecting = true;
+      lastReconnectAttempt = Date.now();
+      console.log("[RELOG] reconnect attempt starting");
       const embed = new EmbedBuilder()
         .setColor(config.colors.red)
         .setTitle("Disconnected")
@@ -96,11 +126,6 @@ export function autoRejoin() {
           value: `<t:${Math.floor(Date.now() / 1000)}:R>`,
         });
       await textChannels["botStatus"].send({ embeds: [embed] });
-      try {
-        worker.postMessage({ type: "quit" });
-      } catch (_err) {
-        /* empty */
-      }
       worker.postMessage({ type: "restartBot" });
     }
   }, 60 * 1000);

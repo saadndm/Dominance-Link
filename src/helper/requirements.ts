@@ -1,11 +1,12 @@
 import type { Player } from "hypixel-api-reborn";
 import config from "../config.json";
 import { abbreviateNumber, formatNumber, uuidToName } from "./clientUtils.js";
-import { fetchSkyBlockStats } from "./utils.js";
+import { fetchSkyBlockStats, type SkyBlockStats } from "./utils.js";
 
 async function processPlayerData(
   uuid: string,
   player: Player,
+  providedSkyBlockStats?: SkyBlockStats | null,
 ): Promise<{
   skyblock: number[];
   bedwars: [number, number, number];
@@ -28,7 +29,10 @@ async function processPlayerData(
     swData.kills.total.ratio,
   ];
 
-  const sbStats = await fetchSkyBlockStats(uuid);
+  const sbStats =
+    providedSkyBlockStats !== undefined
+      ? providedSkyBlockStats
+      : await fetchSkyBlockStats(uuid);
   const skyblock = sbStats
     ? [sbStats.networth, sbStats.skillAverage, sbStats.level]
     : [0, 0, 0];
@@ -291,10 +295,15 @@ export default async function requirementsEmbed(
   };
 }
 
-export async function checkRequirements(uuid: string, playerData: Player) {
+export async function checkRequirements(
+  uuid: string,
+  playerData: Player,
+  providedSkyBlockStats?: SkyBlockStats | null,
+) {
   const { skyblock, bedwars, duels, skywars } = await processPlayerData(
     uuid,
     playerData,
+    providedSkyBlockStats,
   );
 
   const stars = Number.parseInt(skywars[0].slice(0, -1), 10);

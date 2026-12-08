@@ -4,14 +4,19 @@ import { chat } from "../../handlers/workerHandler.js";
 import { textChannels } from "../discord/clientReady.ts";
 
 let emittedEvent = false;
+
+export function resetSpawnState() {
+  emittedEvent = false;
+}
+
 export default async function execute() {
   if (!emittedEvent) {
+    emittedEvent = true;
     writeFileSync("./config.json", JSON.stringify(config, null, 2));
     await textChannels["botStatus"].send(
       `${config.minecraft.ign} has logged in to Hypixel.`,
     );
     console.log(`[MINECRAFT] Logged in as ${config.minecraft.ign}`);
-    emittedEvent = true;
 
     setTimeout(async () => {
       chat("/g online");

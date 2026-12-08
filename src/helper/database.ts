@@ -48,6 +48,42 @@ sheet.authorize();
 
 const roleOrder = getMemberRoleKeys();
 
+async function withTimeout<T>(
+  name: string,
+  promise: Promise<T>,
+  timeoutMs: number,
+): Promise<T | null> {
+  let timeout: Timer | undefined;
+
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timeout = setTimeout(() => {
+          console.warn(`[JOB] ${name} timed out after ${timeoutMs}ms`);
+          resolve(null);
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
+function startJob(name: string, delayMs: number, fn: () => Promise<void>) {
+  async function run() {
+    try {
+      await fn();
+    } catch (error) {
+      console.error(`[JOB] ${name} failed`, error);
+    } finally {
+      setTimeout(run, delayMs);
+    }
+  }
+
+  setTimeout(run, delayMs);
+}
+
 function getHighestDaysRole(days: number): GuildRoleKey {
   const memberRoles = Object.entries(GUILD_ROLES)
     .filter(([, role]) => !role.isStaff)
@@ -101,27 +137,21 @@ async function assignDaysRoles(member: GuildMember, daysInGuild: number) {
   let highestRole = 0;
 
   for (const day of dayRoles) {
-    if (daysInGuild >= day) {
-      highestRole = day;
-    }
+    if (daysInGuild >= day) highestRole = day;
   }
 
   if (highestRole) {
     await member.roles.add(
-      (config.roles.days as { [key: string]: string })[highestRole.toString()],
+      (config.roles.days as Record<string, string>)[highestRole.toString()],
     );
   }
 
   for (const day of dayRoles) {
-    if (
-      day !== highestRole &&
-      member.roles.cache.has(
-        (config.roles.days as { [key: string]: string })[day.toString()],
-      )
-    ) {
-      await member.roles.remove(
-        (config.roles.days as { [key: string]: string })[day.toString()],
-      );
+    const roleId = (config.roles.days as Record<string, string>)[
+      day.toString()
+    ];
+    if (day !== highestRole && member.roles.cache.has(roleId)) {
+      await member.roles.remove(roleId);
     }
   }
 }
@@ -224,7 +254,7 @@ export async function weekly() {
 }
 
 export async function database() {
-  setInterval(async () => {
+  startJob("database-guild-sync", 60 * 1000, async () => {
     const guild = await hypixel
       .getGuild("name", "Dominance")
       .then((res) => res.parsed)
@@ -285,88 +315,83 @@ export async function database() {
         await archiveGuildMember(null, uuid.uuid);
       }
     }
-  }, 60 * 1000);
+  });
 }
 
 export async function gsrun(sheets: JWT) {
-  setInterval(
-    async () => {
-      const gsapi = google.sheets({ version: "v4", auth: sheets });
-      const data = db
-        .prepare("SELECT * FROM guildMembers ORDER BY weeklyGexp DESC")
-        .all() as HypixelGuildMember[];
-      const guild = await hypixel
-        .getGuild("name", "Dominance")
-        .then((res) => res.parsed)
-        .catch(() => null);
-      if (!guild) return;
+  startJob("google-sheets-sync", 6 * 60 * 1000, async () => {
+    const gsapi = google.sheets({ version: "v4", auth: sheets });
+    const data = db
+      .prepare("SELECT * FROM guildMembers ORDER BY weeklyGexp DESC")
+      .all() as HypixelGuildMember[];
+    const guild = await hypixel
+      .getGuild("name", "Dominance")
+      .then((res) => res.parsed)
+      .catch(() => null);
+    if (!guild) return;
 
-      type HypixelGuildMemberWithExpHistory = HypixelGuildMember & {
-        [key: string]: number;
-      };
+    type HypixelGuildMemberWithExpHistory = HypixelGuildMember & {
+      [key: string]: number;
+    };
 
-      const array = await Promise.all(
-        data.map(async (member) => {
-          const memberWithExpHistory: HypixelGuildMemberWithExpHistory =
-            member as HypixelGuildMemberWithExpHistory;
+    const array = await Promise.all(
+      data.map(async (member) => {
+        const memberWithExpHistory: HypixelGuildMemberWithExpHistory =
+          member as HypixelGuildMemberWithExpHistory;
 
-          memberWithExpHistory.name = await uuidToName(
-            memberWithExpHistory.uuid,
-          );
+        memberWithExpHistory.name = await uuidToName(memberWithExpHistory.uuid);
 
-          const memberToUpdate = guild.members.find(
-            (m: any) => m.uuid === memberWithExpHistory.uuid,
-          );
-          if (memberToUpdate) {
-            for (const day of memberToUpdate.expHistory) {
-              memberWithExpHistory[day.day] = day.exp;
-            }
+        const memberToUpdate = guild.members.find(
+          (m: any) => m.uuid === memberWithExpHistory.uuid,
+        );
+        if (memberToUpdate) {
+          for (const day of memberToUpdate.expHistory) {
+            memberWithExpHistory[day.day] = day.exp;
           }
+        }
 
-          const discordTag = memberWithExpHistory.discord
-            ? ((await client.users.fetch(memberWithExpHistory.discord))?.tag ??
-              null)
-            : null;
+        const discordTag = memberWithExpHistory.discord
+          ? ((await client.users.fetch(memberWithExpHistory.discord))?.tag ??
+            null)
+          : null;
 
-          const { name, ...rest } = memberWithExpHistory;
+        const { name, ...rest } = memberWithExpHistory;
 
-          const expHistory = Object.keys(rest).reduce(
-            (acc: { [key: string]: unknown }, key) => {
-              if (key.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                acc[key] = rest[key];
-                delete rest[key];
-              }
-              return acc;
-            },
-            {},
-          );
+        const expHistory = Object.keys(rest).reduce(
+          (acc: { [key: string]: unknown }, key) => {
+            if (key.match(/^\d{4}-\d{2}-\d{2}$/)) {
+              acc[key] = rest[key];
+              delete rest[key];
+            }
+            return acc;
+          },
+          {},
+        );
 
-          return [
-            name,
-            discordTag,
-            ...Object.values(expHistory),
-            ...Object.values(rest),
-          ];
-        }),
-      );
+        return [
+          name,
+          discordTag,
+          ...Object.values(expHistory),
+          ...Object.values(rest),
+        ];
+      }),
+    );
 
-      const options = {
+    const options = {
+      spreadsheetId: "1YiNxpvH9FZ6Cl6ZQmBV07EvORvsVTAiq5kD1FgJiKEE",
+      range: "Guild API!A2",
+      valueInputOption: "USER_ENTERED",
+      resource: { values: array },
+    };
+
+    try {
+      await gsapi.spreadsheets.values.clear({
         spreadsheetId: "1YiNxpvH9FZ6Cl6ZQmBV07EvORvsVTAiq5kD1FgJiKEE",
-        range: "Guild API!A2",
-        valueInputOption: "USER_ENTERED",
-        resource: { values: array },
-      };
-
-      try {
-        await gsapi.spreadsheets.values.clear({
-          spreadsheetId: "1YiNxpvH9FZ6Cl6ZQmBV07EvORvsVTAiq5kD1FgJiKEE",
-          range: "Guild API!A2:Z126",
-        });
-        await gsapi.spreadsheets.values.update(options);
-      } catch (_error) {}
-    },
-    6 * 60 * 1000,
-  );
+        range: "Guild API!A2:Z126",
+      });
+      await gsapi.spreadsheets.values.update(options);
+    } catch (_error) {}
+  });
 }
 
 export async function players() {
@@ -391,46 +416,37 @@ export async function players() {
     headModerator: getRole(config.roles.headModerator),
   };
 
-  setInterval(
-    async () => {
-      const discordId = db
-        .prepare("SELECT discord FROM guildMembers")
-        .all()
-        .map((i) => (i as { discord: string }).discord);
-      const members = Array.from(roles.titan.members).concat(
-        Array.from(roles.elite.members),
-        Array.from(roles.hero.members),
-        Array.from(roles.supreme.members),
-        Array.from(roles.dominator.members),
-        Array.from(roles.goat.members),
-        Array.from(roles.jrModerator.members),
-        Array.from(roles.moderator.members),
-        Array.from(roles.headModerator.members),
-      );
-      for (const member of members) {
-        if (!discordId.includes(member[0])) {
-          await member[1].roles.remove(getGuildMemberRoleIds());
-        }
-      }
-    },
-    5 * 60 * 1000,
-  );
+  startJob("discord-role-cleanup", 5 * 60 * 1000, async () => {
+    const discordIds = db
+      .prepare("SELECT discord FROM guildMembers")
+      .all()
+      .map((row) => (row as { discord: string }).discord);
+    const members = Object.values(roles)
+      .filter((role) => role !== roles.unverified && role !== roles.break)
+      .flatMap((role) => Array.from(role.members));
 
-  setInterval(async () => {
+    for (const [discordId, member] of members) {
+      if (!discordIds.includes(discordId)) {
+        await member.roles.remove(getGuildMemberRoleIds());
+      }
+    }
+  });
+
+  startJob("player-stat-update", 7 * 1000, async () => {
+    const { total } = db
+      .prepare("SELECT COUNT(*) AS total FROM guildMembers")
+      .get() as { total: number };
+    if (count >= total) count = 0;
+
     const data = db
       .prepare("SELECT * FROM guildMembers LIMIT 1 OFFSET ?")
       .get(count) as HypixelGuildMember;
-
     count++;
-    if (count === 126) {
-      count = 0;
-    }
 
     if (!data || !data.uuid || !data.tag) {
       return;
     }
 
-    const _inGameRole = data.tag.replace(/[[\]]/g, "");
     const targetRole = data.targetRank ?? "";
 
     const player = await hypixel
@@ -447,10 +463,14 @@ export async function players() {
     const zombies = player.stats.Arcade.zombies;
     const pit = player.stats.Pit;
 
-    const sbData = await fetchSkyBlockStats(player.uuid);
-    const networth = sbData ? sbData.networth : 0;
-    const skillAverage = sbData ? sbData.skillAverage : 0;
-    const sbLevel = sbData ? sbData.level : 0;
+    const sbData = await withTimeout(
+      "player-stat-update fetchSkyBlockStats",
+      fetchSkyBlockStats(player.uuid),
+      30 * 1000,
+    );
+    const networth = sbData?.networth ?? 0;
+    const skillAverage = sbData?.skillAverage ?? 0;
+    const sbLevel = sbData?.level ?? 0;
 
     if (data.targetRank && data.targetRank !== data.tag) {
       const ign = await uuidToName(data.uuid);
@@ -459,15 +479,11 @@ export async function players() {
 
       if (targetRoleKey && currentRoleKey) {
         const currentPriority = GUILD_ROLES[currentRoleKey].priority;
-
         const effectiveTargetRoleKey = getEffectiveGameRole(targetRoleKey);
         const effectiveTargetPriority =
           GUILD_ROLES[effectiveTargetRoleKey].priority;
 
-        const isCurrentStaff = isInGameTagStaff(data.tag);
-        const isTargetStaff = isInGameTagStaff(data.targetRank);
-
-        if (!isCurrentStaff && !isTargetStaff) {
+        if (!isInGameTagStaff(data.tag) && !isInGameTagStaff(data.targetRank)) {
           if (effectiveTargetPriority < currentPriority) {
             chat(`/g promote ${ign}`);
           } else if (effectiveTargetPriority > currentPriority) {
@@ -478,10 +494,10 @@ export async function players() {
     }
 
     if (data.discord) {
-      let member: GuildMember | undefined;
+      let member: GuildMember;
       try {
         member = await guild.members.fetch(data.discord);
-      } catch (_e) {
+      } catch (_error) {
         await archiveMember(null, data.discord);
         return;
       }
@@ -492,29 +508,23 @@ export async function players() {
           await member.roles.remove(roleId);
         }
       }
-      if (bwRole) {
-        await member.roles.add(bwRole);
-      }
+      if (bwRole) await member.roles.add(bwRole);
 
       if (!isInGameTagStaff(data.tag)) {
         await setDiscordNicknames(member, player.nickname);
       }
 
-      const memberRoles = member.roles.cache.map((role) => role.id);
-
-      if (!memberRoles.includes(config.roles.slayer)) {
+      if (!member.roles.cache.has(config.roles.slayer)) {
         await member.roles.add(roles.titan);
       }
-
-      if (memberRoles.includes(config.roles.unverified)) {
+      if (member.roles.cache.has(config.roles.unverified)) {
         await member.roles.remove(roles.unverified);
       }
 
       if (targetRole) {
         const targetRoleKey = getRoleByInGameTag(targetRole);
-        if (targetRoleKey) {
+        if (targetRoleKey)
           await assignMemberRoles(member, targetRoleKey, roles);
-        }
       }
 
       await assignDaysRoles(member, getDaysInGuild(data.joined, data.baseDays));
@@ -524,7 +534,7 @@ export async function players() {
       "UPDATE guildMembers SET (nameColor, reqs, bwStars, bwFkdr, duelsWins, duelsWlr, networth, skillAverage, swLevel, achievementPoints, networkLevel, sbLevel, quests, bridgeWins, bridgeWlr, mmWins, pitPrestige, zombiesKills, zombiesWins) = (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) WHERE uuid = ?",
     ).run(
       rankTagF(player) ?? "",
-      (await checkRequirements(data.uuid, player)) ? 1 : 0,
+      (await checkRequirements(data.uuid, player, sbData)) ? 1 : 0,
       bw.level,
       bw.finals.total.ratio,
       duels.wins,
@@ -535,7 +545,7 @@ export async function players() {
       player.achievements.points,
       player.level.level,
       sbLevel,
-      player.achievements.achievements["generalQuestMaster"],
+      player.achievements.achievements["generalQuestMaster"] ?? 0,
       bridge.wins,
       bridge.winLossRatio,
       mm.wins,
@@ -544,20 +554,17 @@ export async function players() {
       zombies.wins,
       data.uuid,
     );
-  }, 7 * 1000);
+  });
 
-  setInterval(
-    async () => {
-      const breakMembers = db
-        .prepare("SELECT discord FROM breaks")
-        .all()
-        .map((i) => (i as { discord: string }).discord);
-      for (const member of Array.from(roles.break.members)) {
-        if (!breakMembers.includes(member[0])) {
-          await member[1].roles.remove(roles.break);
-        }
+  startJob("break-role-cleanup", 5 * 60 * 1000, async () => {
+    const breakMembers = db
+      .prepare("SELECT discord FROM breaks")
+      .all()
+      .map((row) => (row as { discord: string }).discord);
+    for (const [discordId, member] of roles.break.members) {
+      if (!breakMembers.includes(discordId)) {
+        await member.roles.remove(roles.break);
       }
-    },
-    5 * 60 * 1000,
-  );
+    }
+  });
 }

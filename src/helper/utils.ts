@@ -322,7 +322,15 @@ export async function handleGuildInvite(
   return receivedMessage;
 }
 
-export async function fetchSkyBlockStats(uuid: string) {
+export interface SkyBlockStats {
+  level: number;
+  skillAverage: number;
+  networth: number;
+}
+
+export async function fetchSkyBlockStats(
+  uuid: string,
+): Promise<SkyBlockStats | null> {
   const profiles = await hypixel
     .getSkyBlockProfiles(uuid, { museum: false, garden: false })
     .catch(() => null);
