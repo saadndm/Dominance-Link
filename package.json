@@ -32,7 +32,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "minecraft-data": "^3.119.0"
+    "minecraft-data": "^3.120.0"
   },
   "trustedDependencies": [
     "hypixel-api-reborn"
