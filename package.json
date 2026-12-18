@@ -29,7 +29,7 @@
     "@biomejs/biome": "^2.6.11",
     "@types/bun": "^1.4.5",
     "@types/node-cron": "^4.6.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "minecraft-data": "^3.120.0"
