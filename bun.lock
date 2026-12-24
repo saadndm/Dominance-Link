@@ -13,7 +13,7 @@
         "hypixel-api-reborn": "git@github.com:saadndm/hypixel-api-reborn#personal",
         "math-expression-evaluator": "^2.0.7",
         "mineflayer": "^4.39.1",
-        "node-cron": "^4.6.0",
+        "node-cron": "^4.6.2",
         "rss-parser": "^3.13.0",
         "skyhelper-networth": "^2.13.0",
       },
@@ -348,7 +348,7 @@
 
     "node-cache": ["node-cache@5.1.2", "", { "dependencies": { "clone": "2.x" } }, "sha512-t1QzWwnk4sjLWaQAS8CHgOJ+RAfmHpxFWmc36IWTiWHQfs0w5JDMBS1b1ZxQteo0vVVuWJvIUKHDkkeK7vIGCg=="],
 
-    "node-cron": ["node-cron@4.6.0", "", {}, "sha512-Si/bzYiKRHOB8/a99T2+SDGN582ONDMSTlJr5oCkT6GtnqPjZ2s10eoQRYkW9ZHwjVxONL+W8Fb+qR0AHMQsdg=="],
+    "node-cron": ["node-cron@4.6.2", "", {}, "sha512-PWXJcZTIhLWupuQshh7rquSVzgMzadr5TJ/wzFL1AjX9xwrD3GuxjULoISReh36ie++LCkQg7EtTJBAdpwoNrg=="],
 
     "node-domexception": ["node-domexception@1.0.0", "", {}, "sha512-/jKZoMpw0F8GRwl4/eLROPA3cfcXtLApP0QzLmUT/HuPCZWyB7IY9ZrMeKw2O/nFIqPQB3PVM9aYm0F312AXDQ=="],
 
